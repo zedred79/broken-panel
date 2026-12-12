@@ -536,6 +536,12 @@ invece non sono in env: si gestiscono da `/admin/settings` (vedi sopra).
 
 ## Stato attuale / cosa manca
 
+> **PROMEMORIA — dopo il 2026-12-15:** è prevista una security release di Next.js
+> (solo per la linea 16.5.x). Appena esce: aggiornare `next` ed `eslint-config-next`
+> (stessa versione, pin esatto), `npm test` + `npm run build`, poi ricostruire e
+> ripubblicare l'immagine (`docker compose build --pull && docker compose push`).
+> Rimuovere questa nota una volta fatto.
+
 Fatto: sito pubblico, reader con zoom, salto rapido a una pagina specifica e persistenza
 del progresso di lettura tra sessioni (localStorage), area admin completa (CRUD fumetti,
 upload pagine, editor vignette, eliminazione fumetti), auth con rate-limit sui tentativi
