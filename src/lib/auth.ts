@@ -3,6 +3,7 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { isSessionCurrent } from "@/lib/session-version";
 import {
   clearLoginAttempts,
   clientIpKey,
@@ -32,11 +33,9 @@ function sleep(ms: number): Promise<void> {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: {
     strategy: "jwt",
-    // Il default di Auth.js è 30 giorni. Le sessioni sono JWT stateless: il
-    // token non viene mai ri-verificato contro il DB, quindi un cambio password
-    // non invalida le sessioni già aperte altrove (limite noto, vedi
-    // PROJECT.md). Accorciare la finestra è il modo economico di limitarne
-    // l'esposizione senza introdurre sessioni lato DB.
+    // Il default di Auth.js è 30 giorni. Il cambio password revoca già tutte
+    // le sessioni (vedi il callback jwt): la finestra più corta limita
+    // l'esposizione di un token clonato di cui non ci si è accorti.
     maxAge: 7 * 24 * 60 * 60,
   },
   pages: { signIn: "/login" },
@@ -85,7 +84,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
 
         clearLoginAttempts(ipKey, emailKey);
-        return { id: user.id, email: user.email, name: user.name };
+        // tokenVersion viene dalla stessa lettura di passwordHash: un login con
+        // la vecchia password concorrente a un cambio nasce già revocato.
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          tokenVersion: user.tokenVersion,
+        };
       },
     }),
   ],
@@ -93,8 +99,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     jwt: async ({ token, user }) => {
       if (user) {
         token.userId = user.id;
+        token.tokenVersion = (user as { tokenVersion?: number }).tokenVersion;
+        return token;
       }
-      return token;
+
+      // Gira a ogni lettura della sessione (proxy.ts e requireAdmin):
+      // restituire null la invalida e cancella il cookie.
+      const current = await prisma.user.findUnique({
+        where: { id: token.userId as string },
+        select: { tokenVersion: true },
+      });
+      return isSessionCurrent(token.tokenVersion, current) ? token : null;
     },
     session: async ({ session, token }) => {
       if (session.user) {

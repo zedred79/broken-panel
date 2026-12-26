@@ -60,7 +60,11 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await bcrypt.hash(newPassword, 12);
-  await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+  // L'incremento di tokenVersion revoca tutte le sessioni, compresa questa.
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash, tokenVersion: { increment: 1 } },
+  });
 
   // L'admin ha appena dimostrato di conoscere la password: azzera i tentativi
   // accumulati, così qualche errore di battitura prima del cambio non lo lascia

@@ -418,20 +418,24 @@ accesso a una sessione già autenticata (es. XSS) potrebbe cambiare la password 
 scacciare l'admin legittimo. Dopo il salvataggio il form chiama `signOut()` lato
 client per forzare un nuovo login con le nuove credenziali.
 
-**Limite noto**: le sessioni usano JWT stateless (`session: { strategy: "jwt" }` in
-`src/lib/auth.ts`) — il token non viene mai ri-verificato contro il DB ad ogni
-richiesta, quindi cambiare la password **non invalida altre sessioni già aperte
-altrove** (altri browser/dispositivi restano loggati finché il loro token JWT non
-scade naturalmente). Per un sito a singolo admin il rischio pratico è basso; una
-soluzione completa richiederebbe sessioni lato DB o un claim di versione nel JWT
-controllato ad ogni richiesta — non implementata, sproporzionata per questo caso
-d'uso, e con una controindicazione concreta: il callback `jwt` gira anche in
-`src/proxy.ts`, quindi una query Prisma lì dentro trascinerebbe `better-sqlite3`
-(modulo nativo) in un contesto dove oggi non serve.
+**Revoca delle sessioni**: le sessioni sono JWT (`session: { strategy: "jwt" }`
+in `src/lib/auth.ts`), quindi per poterle revocare `User.tokenVersion` viene
+copiata nel token al login e riconfrontata con il DB dal callback `jwt` a ogni
+lettura della sessione (`src/lib/session-version.ts`). Se non coincide il callback
+restituisce `null`: sessione invalida e cookie cancellato. Il cambio password da
+UI e `db:reset-admin-password` incrementano la versione, scollegando **tutti** i
+browser. Il controllo vale in un punto solo per `src/proxy.ts` (in Next 16 gira
+su Node.js, quindi Prisma lì funziona), pagine admin e API (`requireAdmin()`);
+costa una lettura per chiave primaria. Se la lettura fallisce (DB bloccato),
+Auth.js tratta la sessione come assente e cancella il cookie.
 
-Mitigazione economica applicata al suo posto: `session.maxAge` esplicito a **7
-giorni** invece del default di Auth.js (30). Non revoca niente, ma accorcia di
-oltre quattro volte la finestra in cui una sessione clonata resta valida.
+I token emessi prima dell'introduzione di `tokenVersion` valgono versione 0:
+l'aggiornamento non scollega nessuno fino al primo cambio password. La colonna è
+aggiunta dal `prisma db push` di `docker-entrypoint.sh`; in locale va lanciato
+`npx prisma generate && npx prisma db push`.
+
+`session.maxAge` resta esplicito a **7 giorni** invece del default di Auth.js
+(30), per limitare la vita di un token clonato di cui non ci si è accorti.
 
 **Insidia trovata e corretta** (scattata subito, testando in locale con Docker): prima
 `prisma/seed.ts` faceva un `upsert` che aggiornava sempre `passwordHash` da
