@@ -4,12 +4,14 @@ import { ComicForm } from "@/components/admin/ComicForm";
 import { PageManager } from "@/components/admin/PageManager";
 import { ChapterManager } from "@/components/admin/ChapterManager";
 import { DeleteComicButton } from "@/components/admin/DeleteComicButton";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function EditComicPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdminPage();
   const { id } = await params;
 
   const comic = await prisma.comic.findUnique({

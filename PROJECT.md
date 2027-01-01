@@ -425,7 +425,10 @@ lettura della sessione (`src/lib/session-version.ts`). Se non coincide il callba
 restituisce `null`: sessione invalida e cookie cancellato. Il cambio password da
 UI e `db:reset-admin-password` incrementano la versione, scollegando **tutti** i
 browser. Il controllo vale in un punto solo per `src/proxy.ts` (in Next 16 gira
-su Node.js, quindi Prisma lì funziona), pagine admin e API (`requireAdmin()`);
+su Node.js, quindi Prisma lì funziona), pagine admin (`requireAdminPage()`) e API
+(`requireAdmin()`). Ogni nuova `page.tsx` admin che legge dati deve chiamare
+`requireAdminPage()`: il proxy non è l'unica barriera, e il layout non basta perché
+non viene rieseguito a ogni navigazione. Il controllo
 costa una lettura per chiave primaria. Se la lettura fallisce (DB bloccato),
 Auth.js tratta la sessione come assente e cancella il cookie.
 

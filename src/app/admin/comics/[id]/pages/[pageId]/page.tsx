@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PanelEditor } from "@/components/admin/PanelEditor";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function PagePanelEditorPage({
   params,
 }: {
   params: Promise<{ id: string; pageId: string }>;
 }) {
+  await requireAdminPage();
   const { id, pageId } = await params;
 
   const page = await prisma.page.findUnique({

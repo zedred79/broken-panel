@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { DeleteComicButton } from "@/components/admin/DeleteComicButton";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboard() {
+  await requireAdminPage();
   const comics = await prisma.comic.findMany({
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { pages: true } } },
